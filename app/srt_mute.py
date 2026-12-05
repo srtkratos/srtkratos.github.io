@@ -14,7 +14,7 @@ import traceback
 from ctypes import POINTER, cast
 
 APP_NAME = "SRT MUTE"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 UPDATE_REPO = "srtkratos/srtkratos.github.io"
 UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest"
 SINGLETON_PORT = 50531

@@ -52,7 +52,7 @@ jobs:
       - name: Build executable
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --onefile --noconsole --name SRTMute `
+          pyinstaller --noconfirm --noconsole --name SRTMute `
             --icon app/icon.ico `
             --collect-all customtkinter --collect-all comtypes `
             --collect-all pycaw --collect-all arabic_reshaper `
