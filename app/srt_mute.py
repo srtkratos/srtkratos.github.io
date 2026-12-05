@@ -14,7 +14,7 @@ import traceback
 from ctypes import POINTER, cast
 
 APP_NAME = "SRT MUTE"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 UPDATE_REPO = "srtkratos/srtkratos.github.io"
 UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest"
 SINGLETON_PORT = 50531
@@ -140,7 +140,7 @@ DEFAULTS = {
     "hotkey2": "ctrl+alt+m",
     "mode": "toggle",          # toggle | hold
     "beep": True,
-    "overlay": True,
+    "overlay": False,          # مطفأ افتراضياً — يفعّله من يريد تأكيداً بصرياً
     "overlay_text": "MIC OFF",
     "overlay_pos": "top",      # top | bottom
     "start_muted": False,
@@ -151,6 +151,9 @@ DEFAULTS = {
 }
 
 
+CONFIG_SCHEMA = 2
+
+
 def load_config():
     cfg = dict(DEFAULTS)
     try:
@@ -158,6 +161,11 @@ def load_config():
             cfg.update(json.load(f))
     except Exception:
         pass
+    # ترقية: الشريط على الشاشة صار مطفأ افتراضياً
+    if int(cfg.get("schema", 1)) < CONFIG_SCHEMA:
+        cfg["overlay"] = False
+        cfg["schema"] = CONFIG_SCHEMA
+        save_config(cfg)
     return cfg
 
 
@@ -812,7 +820,7 @@ class App:
     def _build_alerts(self, tab):
         self._title(tab, "كيف يخبرك التطبيق بالحالة")
         self._switch(tab, "صوت تنبيه عند الكتم والفتح", "beep")
-        self._switch(tab, "شريط تحذير على الشاشة أثناء الكتم", "overlay",
+        self._switch(tab, "أظهر شريطاً على الشاشة للتأكد أن الميك مكتوم", "overlay",
                      command=lambda: self._sync_overlay(self._state[0]))
 
         self._title(tab, "نص الشريط وموضعه")
