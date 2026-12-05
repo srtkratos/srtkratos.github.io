@@ -800,8 +800,8 @@ class App:
                                       text_color=MUT, anchor="e")
         self.mode_hint.pack(fill="x", padx=16, pady=(8, 2))
         ctk.CTkLabel(
-            tab, text=ar("اضغط «تغيير» ثم اضغط أي زر أو تركيبة أزرار — تُسجَّل فوراً.\n"
-                         "الكتم يشمل كل البرامج: OBS و Discord واللعبة."),
+            tab, text=ar("اضغط «تغيير» ثم اضغط أي زر أو تركيبة أزرار، تُسجَّل فوراً.\n"
+                         "الكتم يشمل كل البرامج واللعبة في اللحظة نفسها."),
             font=self.f_small, text_color=MUT, anchor="e", justify="right",
         ).pack(fill="x", padx=16, pady=(10, 14))
 
@@ -1000,7 +1000,7 @@ class App:
         try:
             if mode == "hold" and not single:
                 self.mode_hint.configure(
-                    text=ar("وضع «أثناء الضغط» يحتاج زراً واحداً مثل F8، لا تركيبة أزرار."))
+                    text=ar("هذا الوضع يحتاج زراً واحداً فقط، لا تركيبة أزرار."))
             else:
                 self.mode_hint.configure(text="")
         except Exception:
@@ -1022,7 +1022,8 @@ class App:
         threading.Thread(target=worker, daemon=True).start()
 
     def _show_update(self, version):
-        self.upd_lbl.configure(text=ar(f"تحديث جديد متوفر — الإصدار {version}"))
+        self.upd_lbl.configure(
+            text=f"v{version}   " + ar("تحديث جديد متوفر"))
         try:
             self.upd_bar.pack(fill="x", padx=18, pady=(2, 0), before=self.hero)
         except Exception:
@@ -1167,7 +1168,8 @@ class App:
             self.hero_lbl.configure(text=ar("الميك مكتوم" if muted else "الميك مفتوح"))
             self.hero_dot.configure(text_color=RED if muted else GRN)
             self.hero_sub.configure(
-                text=ar(f"{count} ميكروفون تحت التحكم" if count else "لا يوجد ميكروفون"))
+                text=ar("كل الميكروفونات تحت التحكم" if count
+                        else "لا يوجد ميكروفون متصل"))
             self.hero_btn.configure(
                 text=ar("اضغط للفتح" if muted else "اضغط للكتم"),
                 fg_color=GRN if muted else RED,
@@ -1192,7 +1194,8 @@ class App:
                 self._update_url = url
                 self._show_update(version)
                 self.upd_status.configure(
-                    text=ar(f"يوجد إصدار أحدث: {version}"), text_color=GRN)
+                    text=f"v{version}   " + ar("يوجد إصدار أحدث"),
+                    text_color=GRN)
             elif manual:
                 self.upd_status.configure(text=ar("أنت على آخر إصدار ✓"),
                                           text_color=GRN)
