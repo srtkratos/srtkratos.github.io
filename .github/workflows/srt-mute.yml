@@ -1,0 +1,77 @@
+name: Build SRT MUTE installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, e.g. 1.0.1"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: v
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $v = $env:GITHUB_REF_NAME.TrimStart("v")
+          } else {
+            $v = "${{ github.event.inputs.version }}"
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Building SRT MUTE $v"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt pyinstaller
+
+      - name: Stamp version into the app
+        shell: pwsh
+        run: |
+          $p = "app/srt_mute.py"
+          $t = Get-Content $p -Raw -Encoding UTF8
+          $t = $t -replace 'VERSION = "[^"]*"', ('VERSION = "' + "${{ steps.v.outputs.version }}" + '"')
+          Set-Content $p -Value $t -Encoding UTF8 -NoNewline
+
+      - name: Build executable
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --onefile --noconsole --name SRTMute `
+            --icon app/icon.ico `
+            --collect-all customtkinter --collect-all comtypes `
+            --collect-all pycaw --collect-all arabic_reshaper `
+            app/srt_mute.py
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVer=${{ steps.v.outputs.version }} app\installer.iss
+          Get-ChildItem Output
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: SRT MUTE v${{ steps.v.outputs.version }}
+          files: Output/SRT-MUTE-Setup.exe
+          generate_release_notes: true
