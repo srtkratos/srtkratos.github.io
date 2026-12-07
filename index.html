@@ -346,7 +346,7 @@ footer{text-align:center;font-family:var(--mono);font-size:10.5px;letter-spacing
   setLang(saved);
 
   /* ========= نموذج الطلب -> n8n ========= */
-  var LEAD_URL='https://cine2005.app.n8n.cloud/webhook/new-lead';
+  var LEAD_URL='https://n8n-production-ed91895e.up.railway.app/webhook/new-lead';
   var form=document.getElementById('leadForm'), st=document.getElementById('leadStatus'), lbtn=document.getElementById('leadBtn');
   function say(ar,en,cls){ st.textContent=(cur==='ar')?ar:en; st.className='lead-status '+(cls||''); }
   form.addEventListener('submit', function(e){
