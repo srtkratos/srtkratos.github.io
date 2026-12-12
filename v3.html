@@ -425,7 +425,7 @@ PLATFORMS.forEach(function(p){
 /* ===================== مدار الأيقونات حول هالة الثقب ===================== */
 var VW = 720, VH = 1280;
 /* مسار الأيقونات (مفتوح): تبدأ من أعلى عند الخط الأحمر، تنزل مع جناح الثقب، تلتف عند الأسفل، ثم تصعد وتختفي (بكسل الفيديو) */
-var CTRL = [[440,12],[405,100],[335,260],[318,350],[270,470],[240,600],[200,720],[165,840],[172,925],[210,950],[262,895],[322,815],[360,720],[384,640]];
+var CTRL = [[352,137],[330,209],[292,307],[254,428],[224,534],[197,648],[170,762],[149,876],[144,973],[160,1064],[190,1097],[246,1064],[314,957],[375,822],[406,701],[417,584]];
 var TAB = [], TN = 320, SZ = 60, S_BOT = 0.62;
 var ang = 0, vel = 0.00005, dragging = false, moved = 0, lx = 0, ly = 0, lastT = 0;
 var front = null;
@@ -440,11 +440,8 @@ function layout(){
   var wide = w / h > 0.8;
   var sc = wide ? h / VH : Math.max(w / VW, h / VH);
   var offX = (w - VW * sc) / 2;
-  var stack = document.getElementById('bottom');
-  var used = stack ? stack.getBoundingClientRect().height : 260;
-  var yTop = 66, yBot = h - used - 36;
-  var f = Math.min(1, (yBot - yTop) / (940 * sc));
-  SZ = Math.max(48, Math.min(76, 94 * sc));
+  var f = 1, yTop = 0;
+  SZ = Math.max(48, Math.min(78, 96 * sc));
   var pts = [], n = CTRL.length, k, u;
   for(k = 0; k < n - 1; k++){
     var a = CTRL[Math.max(0, k-1)], b = CTRL[k], c = CTRL[k+1], d = CTRL[Math.min(n-1, k+2)];
@@ -453,7 +450,7 @@ function layout(){
     }
   }
   pts.push(CTRL[n-1]);
-  var scr = pts.map(function(q){ return [offX + q[0]*sc, yTop + (q[1]-12)*sc*f]; });
+  var scr = pts.map(function(q){ return [offX + q[0]*sc, q[1]*sc]; });
   var cum = [0], m = scr.length, tot = 0;
   for(k = 1; k < m; k++){
     tot += Math.hypot(scr[k][0]-scr[k-1][0], scr[k][1]-scr[k-1][1]); cum.push(tot);
