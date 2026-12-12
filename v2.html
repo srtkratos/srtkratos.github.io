@@ -560,7 +560,23 @@ PLATFORMS.forEach(function(p){
 
 /* ===================== حالة الدوران ===================== */
 var rotY = 0.6, rotX = 0.3, camD = 22, camDt = 22, spin = 0, pinch = 0;
+function vcross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function vrot(v, ax, t){
+  var c = Math.cos(t), sn = Math.sin(t), k = ax[0]*v[0] + ax[1]*v[1] + ax[2]*v[2], x = vcross(ax, v);
+  return [v[0]*c + x[0]*sn + ax[0]*k*(1-c), v[1]*c + x[1]*sn + ax[1]*k*(1-c), v[2]*c + x[2]*sn + ax[2]*k*(1-c)];
+}
+function vnorm(v){ var l = Math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
+/* تدوير الكاميرا حول الثقب بحرية تامة (بدون قفل عند القطبين) */
+function orbit(aU, aR){
+  if(aU){ var f1 = vrot(camF, camU, aU), r1 = vrot(camR, camU, aU); camF = f1; camR = r1; }
+  if(aR){ var f2 = vrot(camF, camR, aR), u2 = vrot(camU, camR, aR); camF = f2; camU = u2; }
+  camF = vnorm(camF);
+  var d = camR[0]*camF[0] + camR[1]*camF[1] + camR[2]*camF[2];
+  camR = vnorm([camR[0]-camF[0]*d, camR[1]-camF[1]*d, camR[2]-camF[2]*d]);
+  camU = vcross(camR, camF);
+}
 var FOCAL = 580, D0 = 22, Rw = 6.5, camP = [0,0,22], camF = [0,0,-1], camR = [1,0,0], camU = [0,1,0];
+orbit(0.6, 0); orbit(0, -0.3);
 var velY = 0.0002, velX = 0;
 var dragging = false, moved = 0, lx = 0, ly = 0, lastT = 0;
 var R = 180, PERSP = 760, cx = 0, cy = 0, SZ = 72, HR = 60;
@@ -578,12 +594,7 @@ function layout(){
 }
 
 function place(){
-  var cp = Math.cos(rotX), sp = Math.sin(rotX), cyw = Math.sin(rotY), czw = Math.cos(rotY);
-  camP = [camD * cp * cyw, camD * sp, camD * cp * czw];
-  camF = [-camP[0] / camD, -camP[1] / camD, -camP[2] / camD];
-  var rl = Math.sqrt(camF[0] * camF[0] + camF[2] * camF[2]) || 1e-4;
-  camR = [-camF[2] / rl, 0, camF[0] / rl];
-  camU = [camR[1]*camF[2] - camR[2]*camF[1], camR[2]*camF[0] - camR[0]*camF[2], camR[0]*camF[1] - camR[1]*camF[0]];
+  camP = [-camD * camF[0], -camD * camF[1], -camD * camF[2]];
   HR = 2.6 / camD * FOCAL;
   var cs = Math.cos(spin), sn = Math.sin(spin);
   var best = null, bestZ = -2;
@@ -635,14 +646,11 @@ function loop(ts){
   var dt = Math.min(80, (ts || 0) - prev) || 16;
   prev = ts || 0;
   if(!dragging){
-    rotY += velY * dt;
-    rotX += velX * dt;
-    var decay = Math.exp(-dt / 600);
+    orbit(velY * dt, velX * dt);
+    var decay = Math.exp(-dt / 700);
     velY = velY * decay + 0.00022 * (1 - decay);   /* دوران هادئ تلقائي */
     velX *= decay;
-    if(Math.abs(velX) < 0.00004) rotX += (0.3 + 0.08 * Math.sin(prev * 0.00027) - rotX) * 0.0006 * dt;
   }
-  rotX = Math.max(-1.45, Math.min(1.45, rotX));
   camD += (camDt - camD) * Math.min(1, dt * 0.008);
   spin += 0.0004 * dt;
   place();
@@ -661,10 +669,9 @@ function moveTo(x, y){
   var now = performance.now(), dt = Math.max(8, now - lastT);
   var dx = x - lx, dy = y - ly;
   moved += Math.abs(dx) + Math.abs(dy);
-  rotY -= dx * 0.0062;
-  rotX = Math.max(-1.45, Math.min(1.45, rotX + dy * 0.0052));
+  orbit(-dx * 0.0062, -dy * 0.0062);
   velY = (-dx * 0.0062) / dt;
-  velX = (dy * 0.0052) / dt;
+  velX = (-dy * 0.0062) / dt;
   lx = x; ly = y; lastT = now;
   place();
 }
