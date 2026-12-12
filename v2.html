@@ -44,15 +44,9 @@ button{font:inherit}
 #sphere{position:fixed;inset:0;z-index:2;touch-action:none;cursor:grab}
 #sphere.drag{cursor:grabbing}
 
-.orb{position:absolute;left:0;top:0;width:76px;height:76px;
-  will-change:transform,opacity;transform-origin:50% 50%}
-.orb .disc{position:relative;width:76px;height:76px;border-radius:50%;overflow:hidden;
-  border:1.5px solid rgba(62,224,95,.4);background:#000;
-  box-shadow:0 0 0 1px rgba(0,0,0,.7);
-  transition:border-color .22s,box-shadow .22s}
-.orb .disc img{width:100%;height:100%;object-fit:cover;border-radius:50%}
-.orb .disc::after{content:"";position:absolute;inset:0;border-radius:50%;
-  background:linear-gradient(150deg,rgba(255,255,255,.14),transparent 46%)}
+.orb{position:absolute;left:0;top:0;width:60px;height:60px;display:block}
+.orb .disc{display:block;width:100%;height:100%;border-radius:50%;background:#000 center/cover no-repeat;
+  box-shadow:0 0 0 1.5px rgba(62,224,95,.45),0 0 0 3px rgba(0,0,0,.55);transition:box-shadow .22s}
 .readout{pointer-events:none;text-align:center;white-space:nowrap;min-height:36px}
 .readout b{display:block;font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.14em;
   color:var(--neon);text-shadow:0 0 18px rgba(62,224,95,.5)}
@@ -60,8 +54,8 @@ button{font:inherit}
   letter-spacing:.06em;color:var(--muted);margin-top:3px;direction:ltr}
 .readout.flip{animation:flip .4s ease}
 @keyframes flip{from{opacity:0;transform:translateY(6px)}}
-.orb.near .disc{border-color:rgba(62,224,95,.95);box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 0 4px rgba(62,224,95,.22)}
-.orb:hover .disc,.orb:active .disc{border-color:var(--neon2);box-shadow:0 0 0 4px rgba(23,230,196,.3)}
+.orb.near .disc{box-shadow:0 0 0 2px rgba(62,224,95,.95),0 0 0 5px rgba(62,224,95,.2)}
+.orb:hover .disc,.orb:active .disc{box-shadow:0 0 0 2px #17e6c4,0 0 0 5px rgba(23,230,196,.25)}
 
 /* ====================== الترويسة ====================== */
 .top{position:fixed;z-index:7;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;
@@ -247,7 +241,7 @@ details li{margin-bottom:6px}
   <div><span class="live"><b></b><span data-ar="متاح للتعاون" data-en="OPEN FOR COLLABS"></span></span></div>
 </div>
 
-<p class="hintline" id="hint" data-ar="دوّر الكرة واضغط على المنصة" data-en="Spin the sphere · tap a platform"></p>
+<p class="hintline" id="hint" data-ar="اسحب لتدور 360° · اقرص للتقريب · اضغط على المنصة" data-en="Drag to orbit 360° · pinch to zoom · tap a platform"></p>
 
 <nav class="bar">
   <button class="pill key" type="button" data-sheet="services">
@@ -386,155 +380,134 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-
 uniform vec2  u_res;
 uniform float u_time;
-uniform vec3  u_hole;   /* centre x, centre y (gl, from bottom), radius - all in device px */
-uniform vec2  u_rot;    /* rotY, rotX of the icon sphere: the hole leans with it */
+uniform vec3  u_hole;
+uniform vec3  u_cp;
+uniform vec3  u_r;
+uniform vec3  u_u;
+uniform vec3  u_f;
+uniform float u_focal;
 
-float hash(vec2 p){
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+float h13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h13(i), h13(i + vec3(1,0,0)), f.x), mix(h13(i + vec3(0,1,0)), h13(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h13(i + vec3(0,0,1)), h13(i + vec3(1,0,1)), f.x), mix(h13(i + vec3(0,1,1)), h13(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-vec2 hash2(vec2 p){
-  float a = hash(p);
-  return vec2(a, hash(p + a * 17.3));
+float fbm(vec3 p){
+  float a = 0.5, s = 0.0;
+  for(int i = 0; i < 5; i++){ s += a * vn(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
+  return s;
 }
-float vnoise(vec2 p){
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = hash(i), b = hash(i + vec2(1.0, 0.0));
-  float c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-vec2 rotv(vec2 p, float a){
-  float c = cos(a), s = sin(a);
-  return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-}
-float fbm(vec2 p){
-  float v = 0.0, a = 0.5;
-  for(int i = 0; i < 4; i++){
-    v += a * vnoise(p);
-    p = rotv(p, 0.5) * 2.03 + 7.1;
-    a *= 0.5;
-  }
-  return v;
-}
-float ridge(vec2 p){
-  float v = 0.0, a = 0.55;
-  for(int i = 0; i < 5; i++){
-    float n = vnoise(p);
-    n = 1.0 - abs(2.0 * n - 1.0);
-    v += a * n * n;
-    p = rotv(p, 0.6) * 2.1 + 3.7;
-    a *= 0.5;
-  }
-  return v;
+float ridge(vec3 p){
+  float a = 0.5, s = 0.0;
+  for(int i = 0; i < 5; i++){ float n = 1.0 - abs(vn(p) * 2.0 - 1.0); s += a * n * n; p = p * 2.1 + vec3(3.1, 1.3, 7.7); a *= 0.5; }
+  return s;
 }
 
-/* sparse stars on a lensed grid */
-float starLayer(vec2 q, float scale, float dens, float px){
-  vec2 g = q * scale;
-  vec2 id = floor(g);
-  vec2 f = fract(g) - 0.5;
-  float h = hash(id);
-  if(h < dens) return 0.0;
-  vec2 o = (hash2(id + 3.1) - 0.5) * 0.7;
-  float r = length(f - o);
-  float sz = px * scale;
-  float b = smoothstep(sz, 0.0, r);
-  float flick = 0.62 + 0.38 * sin(u_time * (0.7 + h * 2.0) + h * 60.0);
-  return b * b * flick * (0.35 + 0.65 * fract(h * 37.0));
+/* سديم وغيوم الفضاء: مرتبطة باتجاه الشعاع بعد انحنائه */
+vec3 nebula(vec3 d){
+  vec3 w = vec3(vn(d * 2.1 + 7.0), vn(d * 2.1 + 19.0), vn(d * 2.1 + 31.0)) - 0.5;
+  vec3 q = d * 2.3 + 1.5 * w;
+  float r = ridge(q);
+  float c = fbm(q * 0.8 + 3.0);
+  vec3 bn = normalize(vec3(0.38, 0.88, 0.28));
+  float b = dot(d, bn);
+  float band = exp(-b * b * 5.0) * 0.9 + 0.1;
+  float dens = pow(clamp(r * 1.2, 0.0, 1.0), 3.4) * (0.15 + 1.8 * c * c) * band;
+  float dust = smoothstep(0.42, 0.72, vn(q * 1.7 + 11.0) * 0.65 + vn(q * 3.6 + 5.0) * 0.35);
+  dens *= 1.0 - 0.6 * dust;
+  vec3 col = vec3(0.80, 0.88, 0.86) * dens * 7.0;
+  col += vec3(0.03, 0.055, 0.06) * c * band;
+  return col;
+}
+
+vec3 stars(vec3 d, float pa){
+  vec3 col = vec3(0.0);
+  for(int L = 0; L < 3; L++){
+    float S = 38.0, keep = 0.55, amp = 1.9;
+    if(L == 1){ S = 90.0;  keep = 0.2; amp = 1.1; }
+    if(L == 2){ S = 210.0; keep = 0.05; amp = 0.8; }
+    vec3 q = d * S; vec3 id = floor(q); vec3 f = q - id;
+    float m = h13(id + 29.0);
+    if(m < keep){
+      vec3 o = vec3(h13(id + 3.1), h13(id + 7.7), h13(id + 13.3));
+      float rad = S * pa * 0.9 + 0.012;
+      float b = smoothstep(rad, 0.0, length(f - o));
+      float k = h13(id + 41.0);
+      vec3 tint = mix(vec3(0.75, 0.88, 1.0), vec3(1.0, 0.90, 0.78), k);
+      col += tint * b * amp * (0.3 + 0.9 * k * k);
+    }
+  }
+  return col;
 }
 
 void main(){
-  vec2 fc = gl_FragCoord.xy;
-  vec2 p  = (fc - u_hole.xy) / u_hole.z;        /* hole radius = 1 */
-  float d = length(p);
-  float t = u_time;
-  float pxU = 1.0 / u_hole.z;                   /* one device pixel in hole units */
+  vec2 uv = (gl_FragCoord.xy - u_hole.xy) / u_focal;
+  vec3 rd = normalize(u_f + uv.x * u_r + uv.y * u_u);
+  float pa = 1.0 / u_focal;
 
-  /* ---- gravitational lens: background is pulled toward the hole ---- */
-  vec2 q = p * (1.0 - 1.12 / max(d * d, 1.25));
+  vec3 p = u_cp, v = rd;
+  vec3 col = vec3(0.0);
+  float T = 1.0, rmin = 99.0;
+  bool hit = false, esc = false;
+  float jit = h13(vec3(gl_FragCoord.xy, fract(u_time * 0.37) * 9.0));
 
-  /* ---- nebula: warped ridged filaments, densest around the hole ---- */
-  vec2 nq = q * 0.46 + vec2(u_rot.x * 0.045, u_rot.y * 0.09) + vec2(t * 0.006, -t * 0.004);
-  float w1  = fbm(nq * 1.25 + vec2(1.7, 9.2));
-  float neb = ridge(nq * 1.45 + w1 * 1.9);
-  neb = pow(clamp(neb, 0.0, 1.0), 3.1);
-  float body = fbm(nq * 2.4 + w1 * 2.2 + 4.0);
-  float near = exp(-d * 0.24);
-  float far  = 1.0 - smoothstep(2.0, 9.0, d);
-  vec3 nebCol = vec3(0.80, 0.86, 0.84) * (neb * 1.05 + body * body * 0.05) * (0.05 + 1.05 * near) * (0.35 + 0.65 * far);
+  for(int i = 0; i < 86; i++){
+    float r2 = dot(p, p), r = sqrt(r2);
+    rmin = min(rmin, r);
+    if(r < 1.0){ hit = true; break; }
+    if(r > 36.0 && dot(p, v) > 0.0){ esc = true; break; }
+    float dt = clamp(0.1 * r - 0.06, 0.05, 2.4);
+    if(i == 0) dt *= 0.4 + 0.6 * jit;
+    vec3 h = cross(p, v);
+    vec3 a = -1.5 * dot(h, h) * p / (r2 * r2 * r);
+    vec3 pn = p + v * dt;
 
-  /* ---- stars ---- */
-  float st = starLayer(q, 9.0, 0.955, pxU * 1.0) + starLayer(q + 11.3, 4.3, 0.975, pxU * 1.5) * 1.5;
-  vec3 starCol = vec3(0.86, 0.93, 0.90) * st;
+    /* قرص التراكم: يقطع المستوى y=0 */
+    if(p.y * pn.y < 0.0){
+      float t = p.y / (p.y - pn.y);
+      vec3 c = mix(p, pn, t);
+      float rr = length(c.xz);
+      if(rr > 2.7 && rr < 11.5){
+        float ang = atan(c.z, c.x);
+        float om = 2.4 * pow(rr, -1.5);
+        float a2 = ang + u_time * om;
+        vec3 sp = vec3(rr * 8.0, cos(a2) * 2.4, sin(a2) * 2.4);
+        float s1 = fbm(sp);
+        float s2 = vn(vec3(rr * 30.0, cos(a2) * 3.5, sin(a2) * 3.5));
+        float streak = 0.25 + 1.5 * s1 * s1 + 0.5 * s2;
+        float fall = pow(3.0 / rr, 2.0);
+        float edge = smoothstep(2.7, 3.2, rr) * (1.0 - smoothstep(7.5, 11.5, rr));
+        vec3 tang = vec3(-c.z, 0.0, c.x) / rr;
+        float g = clamp(1.0 + 0.5 * dot(tang, -v) * min(1.0, 2.6 / sqrt(rr)), 0.2, 2.2);
+        float e = streak * fall * edge * g * g * g * 1.25;
+        vec3 tint = mix(vec3(1.0, 0.95, 0.86), vec3(0.88, 0.97, 1.0), smoothstep(3.0, 8.0, rr));
+        col += T * e * tint;
+        T *= 1.0 - clamp(e * 0.7, 0.0, 0.88);
+      }
+    }
+    /* ضباب خفيف حول مستوى القرص */
+    float hz = exp(-abs(p.y) * 1.2) * smoothstep(13.0, 3.0, r);
+    col += T * vec3(0.55, 0.62, 0.60) * hz * dt * 0.014;
 
-  /* ---- accretion swirl: flowing filaments around the hole ---- */
-  float axis = 0.62 + u_rot.x * 0.04;
-  vec2 pr = rotv(p, -axis);
-  float incl = clamp(0.74 + u_rot.y * 0.28, 0.4, 1.0);
-  vec2 pd = vec2(pr.x, pr.y / incl);
-  float dd = length(pd);
-  float ang = atan(pd.y, pd.x);
-  float sp = ang + 2.2 * dd - t * 0.09;
-  vec2 sv = vec2(cos(sp), sin(sp));
-  float s1 = fbm(sv * 1.7 + vec2(dd * 7.0, t * 0.025));
-  float s2 = vnoise(sv * 3.6 + vec2(dd * 24.0, -t * 0.05));
-  float streak = clamp(s1 * 1.15 + s2 * 0.5 - 0.28, 0.0, 1.0);
-  streak = pow(streak, 1.5);
-  float diskMask = smoothstep(1.03, 1.2, dd) * (1.0 - smoothstep(1.4, 3.3, dd));
-  float dop = 0.5 + 0.5 * cos(ang - 0.35);
-  float disk = diskMask * (0.16 + 1.9 * streak) * (0.3 + 1.05 * dop) * (0.8 + 1.6 * exp(-(dd - 1.05) * 3.2));
-  vec3 diskCol = mix(vec3(0.86, 0.91, 0.89), vec3(1.0, 0.99, 0.96), streak) * disk;
+    v = normalize(v + a * dt);
+    p = pn;
+  }
+  if(!hit && !esc) hit = true;
 
-  /* ---- photon rings ---- */
-  float a2   = atan(p.y, p.x);
-  float dop2 = 0.55 + 0.45 * cos(a2 - 0.30);
-  float e    = max(pxU * 1.2, 0.006);
-  float ring1 = exp(-pow((d - 1.045) / (0.015 + e), 2.0));
-  float ring2 = exp(-pow((d - 1.17) / (0.010 + e), 2.0)) * smoothstep(-0.5, 0.8, cos(a2 - 0.2));
-  float glow  = exp(-pow((d - 1.07) / 0.17, 2.0));
-  vec3 ringCol = vec3(1.0) * (ring1 * 3.4 * (0.7 + 0.3 * dop2) + ring2 * 1.2)
-               + vec3(0.92, 1.0, 0.96) * glow * (0.25 + 0.75 * dop2) * 1.15;
+  if(esc){
+    col += T * (nebula(v) + stars(v, pa));
+    float ring = exp(-pow((rmin - 1.5) / 0.09, 2.0));
+    col += T * vec3(1.0, 1.0, 0.98) * ring * 2.2;
+  }
 
-  /* ---- the slanted dark slab with a lit edge (from the reference) ---- */
-  float B  = 1.2 + u_rot.x * 0.03;
-  vec2 al  = vec2(cos(B), sin(B));
-  vec2 nr  = vec2(-al.y, al.x);
-  vec2 pb  = p - nr * 0.2;
-  float s  = dot(pb, nr);
-  float tt = dot(pb, al);
-  float at = abs(tt);
-  float lenM = 1.0 - smoothstep(2.2, 7.0, at);
-  float wb = 0.085 + 0.05 * at;
-  float band = (1.0 - smoothstep(wb * 0.55, wb, abs(s))) * lenM;
-  float rim  = exp(-pow((s - wb * 0.95) / (0.016 + 0.009 * at), 2.0)) * lenM;
-  float plume = exp(-pow((s - 0.16 - 0.06 * at) / (0.16 + 0.07 * at), 2.0)) * lenM * (0.3 + 0.5 * dop);
-
-  /* ---- compose ---- */
-  vec3 col = vec3(0.010, 0.014, 0.019);
-  col += nebCol + starCol;
-  col += diskCol;
-  col += vec3(0.20, 0.95, 0.45) * disk * 0.07 * smoothstep(1.7, 3.2, dd);   /* a breath of brand green */
-  col += ringCol;
-  col *= (1.0 - 0.93 * band);
-  col += vec3(1.0, 1.0, 0.98) * rim * 1.25 + vec3(0.88, 0.94, 0.91) * plume * (0.45 + 0.5 * fbm(vec2(tt * 2.2, s * 7.0)));
-
-  /* event horizon: pure black, soft one-pixel edge */
-  float hole = 1.0 - smoothstep(1.0 - e, 1.0 + e, d);
-  col *= (1.0 - hole);
-
-  /* vignette + tone map + dither */
-  vec2 uv = fc / u_res;
-  float vig = smoothstep(1.25, 0.2, length((uv - vec2(0.5, 0.46)) * vec2(u_res.x / u_res.y, 1.0)));
-  col *= 0.35 + 0.65 * vig;
-  col = 1.0 - exp(-col * 1.4);
-  col *= vec3(0.95, 1.0, 0.975);
-  col += (hash(fc + fract(t)) - 0.5) * (2.0 / 255.0);
-  gl_FragColor = vec4(col, 1.0);
+  vec2 sc = gl_FragCoord.xy / u_res - 0.5;
+  col *= 1.0 - 0.55 * dot(sc, sc) * 1.6;
+  col = 1.0 - exp(-col * 1.3);
+  col += (h13(vec3(gl_FragCoord.xy, 3.0)) - 0.5) * 0.012;
+  gl_FragColor = vec4(max(col, 0.0), 1.0);
 }
 </script>
 <script>
@@ -569,7 +542,7 @@ PLATFORMS.forEach(function(p, i){
   a.target = '_blank';
   a.rel = 'noopener';
   a.setAttribute('aria-label', p.en);
-  a.innerHTML = '<span class="disc"><img src="' + p.img + '" alt=""></span>';
+  a.innerHTML = '<span class="disc" style="background-image:url(' + p.img + ')"></span>';
   a.__p = fib(PLATFORMS.length, i);
   a.__data = p;
   host.appendChild(a);
@@ -586,8 +559,9 @@ PLATFORMS.forEach(function(p){
 });
 
 /* ===================== حالة الدوران ===================== */
-var rotY = 0.6, rotX = -0.18;
-var velY = 0.0016, velX = 0;
+var rotY = 0.6, rotX = 0.3, camD = 22, camDt = 22, spin = 0, pinch = 0;
+var FOCAL = 580, D0 = 22, Rw = 6.5, camP = [0,0,22], camF = [0,0,-1], camR = [1,0,0], camU = [0,1,0];
+var velY = 0.0002, velX = 0;
 var dragging = false, moved = 0, lx = 0, ly = 0, lastT = 0;
 var R = 180, PERSP = 760, cx = 0, cy = 0, SZ = 72, HR = 60;
 
@@ -599,49 +573,46 @@ function layout(){
   var avail = Math.max(210, h - top - used - 8);
   cx = w / 2;
   cy = top + avail / 2;
-  HR = Math.max(40, Math.min(w * 0.168, avail * 0.2, 125));      /* event-horizon radius */
-  R  = Math.min(HR * 1.95, w * 0.405);                           /* icon orbit radius   */
-  SZ = Math.max(48, Math.min(70, R * 0.40));
-  for(var i=0;i<orbs.length;i++){
-    var o = orbs[i], d = o.firstChild;
-    o.style.width = o.style.height = SZ + 'px';
-    d.style.width = d.style.height = SZ + 'px';
-  }
+  var sh = Math.max(40, Math.min(w * 0.15, avail * 0.18, 115));   /* نصف قطر ظل الثقب بالبكسل */
+  FOCAL = sh * D0 / 2.6;
 }
 
 function place(){
-  var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-  var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+  var cp = Math.cos(rotX), sp = Math.sin(rotX), cyw = Math.sin(rotY), czw = Math.cos(rotY);
+  camP = [camD * cp * cyw, camD * sp, camD * cp * czw];
+  camF = [-camP[0] / camD, -camP[1] / camD, -camP[2] / camD];
+  var rl = Math.sqrt(camF[0] * camF[0] + camF[2] * camF[2]) || 1e-4;
+  camR = [-camF[2] / rl, 0, camF[0] / rl];
+  camU = [camR[1]*camF[2] - camR[2]*camF[1], camR[2]*camF[0] - camR[0]*camF[2], camR[0]*camF[1] - camR[1]*camF[0]];
+  HR = 2.6 / camD * FOCAL;
+  var cs = Math.cos(spin), sn = Math.sin(spin);
   var best = null, bestZ = -2;
 
   for(var i=0;i<orbs.length;i++){
-    var o = orbs[i], p = o.__p;
-    var x1 =  p.x * cosY + p.z * sinY;
-    var z1 = -p.x * sinY + p.z * cosY;
-    var y2 =  p.y * cosX - z1 * sinX;
-    var z2 =  p.y * sinX + z1 * cosX;
-
-    var s = PERSP / (PERSP - z2 * R);
-    var sx = cx + x1 * R * s;
-    var sy = cy + y2 * R * s;
-    var sc = s * (0.72 + 0.28 * (z2 + 1) / 2);
-
-    o.style.transform = 'translate(' + (sx - SZ/2).toFixed(1) + 'px,' + (sy - SZ/2).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
-    var op = 0.3 + 0.7 * (z2 + 1) / 2;
-    if(z2 < 0){                                   /* icons behind the hole are swallowed by it */
+    var o = orbs[i], q = o.__p;
+    var wx = (q.x * cs + q.z * sn) * Rw, wz = (-q.x * sn + q.z * cs) * Rw, wy = q.y * Rw * 0.8;
+    var vx = wx - camP[0], vy = wy - camP[1], vz = wz - camP[2];
+    var zc = vx * camF[0] + vy * camF[1] + vz * camF[2];
+    var s = FOCAL / Math.max(0.5, zc);
+    var sx = cx + (vx * camR[0] + vy * camR[1] + vz * camR[2]) * s;
+    var sy = cy - (vx * camU[0] + vy * camU[1] + vz * camU[2]) * s;
+    var fr = Math.max(-1, Math.min(1, (camD - zc) / Rw));       /* +1 = أقرب إليك */
+    var size = Math.max(34, Math.min(92, 2.2 * s));
+    o.style.width = o.style.height = size.toFixed(1) + 'px';
+    o.style.transform = 'translate3d(' + (sx - size/2).toFixed(1) + 'px,' + (sy - size/2).toFixed(1) + 'px,0)';
+    var op = 0.35 + 0.65 * (fr + 1) / 2;
+    if(fr < 0){                                   /* تبتلعه الثقب عند مروره خلفه */
       var dh = Math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy)) / HR;
-      var vis = Math.max(0, Math.min(1, (dh - 1.0) / 0.4));
+      var vis = Math.max(0, Math.min(1, (dh - 1.0) / 0.45));
       op *= vis * vis * (3 - 2 * vis);
     }
     o.style.opacity = op.toFixed(3);
-    o.style.zIndex = String(200 + Math.round(z2 * 100));
-    o.style.pointerEvents = z2 > -0.15 ? 'auto' : 'none';
-
-    var near = z2 > 0.55;
+    o.style.zIndex = String(200 + Math.round(fr * 100));
+    o.style.pointerEvents = fr > -0.15 && op > 0.2 ? 'auto' : 'none';
+    var near = fr > 0.55;
     if(near !== o.__near){ o.classList.toggle('near', near); o.__near = near; }
-    if(z2 > bestZ){ bestZ = z2; best = o; }
+    if(fr > bestZ){ bestZ = fr; best = o; }
   }
-  /* اسم المنصة الأمامية فقط */
   if(best !== front){ front = best; paintTags(); }
 }
 var front = null;
@@ -666,11 +637,14 @@ function loop(ts){
   if(!dragging){
     rotY += velY * dt;
     rotX += velX * dt;
-    var decay = Math.exp(-dt / 420);
-    velY = velY * decay + 0.00014 * (1 - decay);   /* يعود إلى دوران هادئ تلقائي */
+    var decay = Math.exp(-dt / 600);
+    velY = velY * decay + 0.00022 * (1 - decay);   /* دوران هادئ تلقائي */
     velX *= decay;
-    rotX = Math.max(-0.95, Math.min(0.95, rotX));
+    if(Math.abs(velX) < 0.00004) rotX += (0.3 + 0.08 * Math.sin(prev * 0.00027) - rotX) * 0.0006 * dt;
   }
+  rotX = Math.max(-1.45, Math.min(1.45, rotX));
+  camD += (camDt - camD) * Math.min(1, dt * 0.008);
+  spin += 0.0004 * dt;
   place();
   requestAnimationFrame(loop);
 }
@@ -687,10 +661,10 @@ function moveTo(x, y){
   var now = performance.now(), dt = Math.max(8, now - lastT);
   var dx = x - lx, dy = y - ly;
   moved += Math.abs(dx) + Math.abs(dy);
-  rotY += dx * 0.0062;
-  rotX = Math.max(-0.95, Math.min(0.95, rotX - dy * 0.0052));
-  velY = (dx * 0.0062) / dt;
-  velX = (-dy * 0.0052) / dt;
+  rotY -= dx * 0.0062;
+  rotX = Math.max(-1.45, Math.min(1.45, rotX + dy * 0.0052));
+  velY = (-dx * 0.0062) / dt;
+  velX = (dy * 0.0052) / dt;
   lx = x; ly = y; lastT = now;
   place();
 }
@@ -699,9 +673,17 @@ function end(){ dragging = false; host.classList.remove('drag'); }
 host.addEventListener('mousedown', function(e){ e.preventDefault(); start(e.clientX, e.clientY); });
 addEventListener('mousemove', function(e){ moveTo(e.clientX, e.clientY); });
 addEventListener('mouseup', end);
-host.addEventListener('touchstart', function(e){ start(e.touches[0].clientX, e.touches[0].clientY); }, {passive:true});
+function pd(e){ var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+host.addEventListener('touchstart', function(e){
+  if(e.touches.length === 2){ pinch = pd(e); dragging = false; return; }
+  start(e.touches[0].clientX, e.touches[0].clientY);
+}, {passive:true});
+host.addEventListener('wheel', function(e){ e.preventDefault(); camDt = Math.max(13, Math.min(42, camDt * Math.exp(e.deltaY * 0.001))); }, {passive:false});
 host.addEventListener('touchmove', function(e){
   if(e.cancelable) e.preventDefault();
+  if(e.touches.length === 2){
+    var d = pd(e); if(pinch > 0) camDt = Math.max(13, Math.min(42, camDt * pinch / d)); pinch = d; moved = 99; return;
+  }
   moveTo(e.touches[0].clientX, e.touches[0].clientY);
 }, {passive:false});
 host.addEventListener('touchend', end, {passive:true});
@@ -722,7 +704,7 @@ addEventListener('keydown', function(e){
 
 /* ===================== الثقب الأسود (WebGL) ===================== */
 var cvs = document.getElementById('bg');
-var gl = null, uRes = null, uTime = null, uHole = null, uRot = null;
+var gl = null, uRes = null, uTime = null, uHole = null, uCp = null, uR = null, uU = null, uF = null, uFoc = null;
 var BS = 1, QS = 1, W = 0, H = 0, ctx2 = null;
 
 function compile(type, src){
@@ -757,7 +739,8 @@ function initGL(){
   uRes  = gl.getUniformLocation(pr, 'u_res');
   uTime = gl.getUniformLocation(pr, 'u_time');
   uHole = gl.getUniformLocation(pr, 'u_hole');
-  uRot  = gl.getUniformLocation(pr, 'u_rot');
+  uCp = gl.getUniformLocation(pr, 'u_cp'); uR = gl.getUniformLocation(pr, 'u_r'); uU = gl.getUniformLocation(pr, 'u_u');
+  uF = gl.getUniformLocation(pr, 'u_f'); uFoc = gl.getUniformLocation(pr, 'u_focal');
   cvs.addEventListener('webglcontextlost', function(e){ e.preventDefault(); gl = null; });
   return true;
 }
@@ -765,7 +748,7 @@ function initGL(){
 function sizeBg(){
   var dpr = Math.min(devicePixelRatio || 1, 2);
   var s = Math.min(dpr, 1.25) * QS;
-  var px = innerWidth * innerHeight * s * s, cap = 700000;
+  var px = innerWidth * innerHeight * s * s, cap = 520000;
   if(px > cap) s *= Math.sqrt(cap / px);
   BS = s;
   W = cvs.width  = Math.max(2, Math.floor(innerWidth  * s));
@@ -803,7 +786,11 @@ function bg(ts){
     gl.uniform2f(uRes, W, H);
     gl.uniform1f(uTime, (ts - tStart) / 1000);
     gl.uniform3f(uHole, cx * BS, H - cy * BS, HR * BS);
-    gl.uniform2f(uRot, rotY, rotX);
+    gl.uniform3f(uCp, camP[0], camP[1], camP[2]);
+    gl.uniform3f(uR, camR[0], camR[1], camR[2]);
+    gl.uniform3f(uU, camU[0], camU[1], camU[2]);
+    gl.uniform3f(uF, camF[0], camF[1], camF[2]);
+    gl.uniform1f(uFoc, FOCAL * BS);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }else{
     draw2d();
