@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04070c">
+<meta name="description" content="SRT_KRATOS — القنوات والتطبيقات والخدمات">
+<title>SRT KRATOS</title>
+<link rel="icon" href="avatar.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#04070c;
+  --neon:#3ee05f;
+  --neon2:#17e6c4;
+  --ink:#eef4f0;
+  --muted:#8b9a93;
+  --line:rgba(255,255,255,.09);
+  --glass:rgba(8,14,12,.82);
+  --body:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --display:"Orbitron",var(--mono);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);
+  font-size:clamp(14px,3.7vw,15.5px);line-height:1.65;overflow:hidden;overscroll-behavior:none}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--neon);outline-offset:4px}
+
+/* ====================== الخلفية ====================== */
+#bg{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;object-fit:cover;object-position:100% 0;background:#000}
+@media (min-aspect-ratio:4/5){#bg{inset:auto;top:0;left:50%;height:100%;width:56.25vh;transform:translateX(-50%);object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%)}}
+.grain{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:.06;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.5) 0 1px,transparent 1px 3px)}
+.fade{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 40%,transparent 58%,rgba(2,3,6,.72) 100%)}
+
+/* ====================== الكرة ====================== */
+#sphere{position:fixed;inset:0;z-index:2;touch-action:none;cursor:grab}
+#sphere.drag{cursor:grabbing}
+
+.orb{position:absolute;left:0;top:0;width:60px;height:60px;display:block}
+.orb .disc{display:block;width:100%;height:100%;border-radius:50%;background:#000 center/cover no-repeat;
+  box-shadow:0 0 0 1.5px rgba(62,224,95,.45),0 0 0 3px rgba(0,0,0,.55);transition:box-shadow .22s}
+.readout{pointer-events:none;text-align:center;white-space:nowrap;min-height:36px}
+.readout b{display:block;font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.14em;
+  color:var(--neon);text-shadow:0 0 18px rgba(62,224,95,.5)}
+.readout s{display:block;text-decoration:none;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.06em;color:var(--muted);margin-top:3px;direction:ltr}
+.readout.flip{animation:flip .4s ease}
+@keyframes flip{from{opacity:0;transform:translateY(6px)}}
+.orb.near .disc{box-shadow:0 0 0 2px rgba(62,224,95,.95),0 0 0 5px rgba(62,224,95,.2)}
+.orb:hover .disc,.orb:active .disc{box-shadow:0 0 0 2px #17e6c4,0 0 0 5px rgba(23,230,196,.25)}
+
+/* ====================== الترويسة ====================== */
+.top{position:fixed;z-index:7;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;
+  padding:16px 18px calc(16px);font-family:var(--mono);font-size:10px;letter-spacing:.14em;
+  color:var(--muted);direction:ltr}
+.top .mark{font-family:var(--display);font-weight:800;font-size:13px;letter-spacing:.2em;
+  background:linear-gradient(100deg,#fff,var(--neon) 60%,var(--neon2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.top .right{margin-inline-start:auto;display:flex;gap:6px}
+.sw{font-family:var(--mono);font-size:10px;letter-spacing:.1em;padding:7px 10px;cursor:pointer;
+  border:1px solid var(--line);background:rgba(4,7,12,.7);color:var(--muted);border-radius:999px;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:.2s}
+.sw[aria-pressed="true"]{background:var(--neon);color:#04170b;border-color:var(--neon)}
+
+/* ====================== الهوية أسفل الكرة ====================== */
+.bottom{position:fixed;z-index:7;left:0;right:0;bottom:0;display:flex;flex-direction:column;
+  align-items:center;gap:11px;padding:0 16px calc(18px + env(safe-area-inset-bottom))}
+.ident{text-align:center;pointer-events:none}
+.ident .me{display:flex;align-items:center;justify-content:center;gap:12px}
+.ident .av{width:48px;height:48px;flex:none;border-radius:50%;overflow:hidden;
+  border:2px solid rgba(62,224,95,.6);box-shadow:0 0 22px rgba(62,224,95,.3)}
+.ident .av img{width:100%;height:100%;object-fit:cover}
+.ident h1{margin:0;font-family:var(--display);font-weight:800;font-size:clamp(22px,6.6vw,30px);
+  letter-spacing:.06em;direction:ltr;
+  background:linear-gradient(100deg,#fff,var(--neon) 58%,var(--neon2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.ident p{margin:5px 0 0;color:var(--muted);font-size:12.5px}
+.ident .live{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:4px 11px;
+  border:1px solid rgba(62,224,95,.4);border-radius:999px;background:rgba(4,7,12,.6);
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;color:var(--neon);direction:ltr}
+.ident .live b{width:6px;height:6px;border-radius:50%;background:var(--neon);
+  box-shadow:0 0 10px var(--neon);animation:blink 1.8s ease-in-out infinite}
+@keyframes blink{50%{opacity:.2}}
+
+/* ====================== شريط الأقسام ====================== */
+.bar{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;cursor:pointer;border-radius:999px;
+  padding:11px 16px;font-size:12.5px;font-weight:600;color:var(--ink);
+  border:1px solid var(--line);background:rgba(8,14,12,.78);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:.2s}
+.pill svg{width:15px;height:15px;flex:none}
+.pill:hover,.pill:active{border-color:rgba(62,224,95,.6);color:#fff;
+  box-shadow:0 0 26px rgba(62,224,95,.2)}
+.pill.key{background:linear-gradient(100deg,var(--neon),var(--neon2));color:#04170b;border-color:transparent}
+.hintline{margin:0;text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:.1em;
+  color:var(--muted);pointer-events:none;transition:opacity .5s}
+
+/* ====================== الألواح المنزلقة ====================== */
+.sheet{position:fixed;z-index:30;inset:0;display:flex;align-items:flex-end;justify-content:center;
+  visibility:hidden;opacity:0;transition:opacity .3s,visibility .3s}
+.sheet.open{visibility:visible;opacity:1}
+.sheet .veil{position:absolute;inset:0;background:rgba(2,4,8,.72);
+  backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.card{position:relative;width:min(100%,520px);max-height:88vh;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--glass);border:1px solid rgba(62,224,95,.26);border-bottom:0;
+  border-radius:20px 20px 0 0;padding:20px 20px calc(26px + env(safe-area-inset-bottom));
+  transform:translateY(22px);transition:transform .34s cubic-bezier(.2,.9,.25,1.05);
+  box-shadow:0 -20px 70px rgba(0,0,0,.7)}
+.sheet.open .card{transform:none}
+.grab{width:42px;height:4px;border-radius:999px;background:rgba(255,255,255,.2);margin:0 auto 16px}
+.card h2{margin:0 0 4px;font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:.05em}
+.card .sub{margin:0 0 18px;color:var(--muted);font-size:12.5px}
+.x{position:absolute;top:14px;inset-inline-end:16px;width:32px;height:32px;border-radius:50%;cursor:pointer;
+  border:1px solid var(--line);background:rgba(0,0,0,.45);color:var(--muted);line-height:1;font-size:17px}
+
+/* بطاقات المشاريع */
+.tabs{display:flex;gap:7px;overflow-x:auto;margin:0 -20px 16px;padding:0 20px 2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;border-radius:999px;padding:8px 15px;font-size:12px;font-weight:600;cursor:pointer;
+  border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);transition:.2s}
+.tabs button[aria-pressed="true"]{color:#04170b;background:linear-gradient(100deg,#f2f6f3,#b9c8c0);border-color:transparent}
+.proj{display:grid;gap:10px;margin-bottom:26px}
+.proj article{display:grid;grid-template-columns:40px 1fr;gap:13px;padding:14px;border-radius:16px;
+  border:1px solid var(--line);background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.01))}
+.proj article.off{display:none}
+.proj .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13)}
+.proj h3{margin:0;font-size:14px;font-weight:600;letter-spacing:.01em}
+.proj p{margin:5px 0 0;font-size:12.2px;color:var(--muted);line-height:1.65}
+.tg{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 0}
+.tg span{font-family:var(--mono);font-size:9px;letter-spacing:.08em;padding:3px 8px;border-radius:999px;
+  border:1px solid var(--line);color:var(--muted);direction:ltr}
+.tg span.hot{border-color:rgba(62,224,95,.5);color:var(--neon)}
+.act{margin-top:12px}
+.mini{display:inline-flex;align-items:center;justify-content:center;padding:9px 15px;border-radius:999px;
+  cursor:pointer;font-size:12px;font-weight:700;border:1px solid rgba(62,224,95,.5);
+  background:rgba(62,224,95,.08);color:var(--neon);transition:.2s}
+.mini:hover,.mini:active{background:var(--neon);color:#04170b}
+.formhead{margin:4px 0 14px;padding-top:20px;border-top:1px solid var(--line)}
+.formhead h3{margin:0;font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.05em}
+.formhead p{margin:4px 0 0;font-size:12.3px;color:var(--muted)}
+
+/* النماذج */
+form label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);margin-bottom:12px}
+form input,form textarea{font-family:var(--body);font-size:16px;color:var(--ink);
+  background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;
+  outline:none;transition:border-color .2s,box-shadow .2s}
+form textarea{min-height:100px;resize:vertical}
+form input:focus,form textarea:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(62,224,95,.14)}
+.hp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;cursor:pointer;
+  font-weight:700;font-size:14px;padding:13px 16px;border:0;border-radius:12px;
+  background:linear-gradient(100deg,var(--neon),var(--neon2));color:#04170b;transition:filter .2s,transform .2s}
+.btn:hover{filter:brightness(1.1)}
+.btn:active{transform:scale(.985)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.two{display:flex;gap:9px}
+.stat{font-size:12.5px;min-height:1.2em;margin:11px 0 0;text-align:center}
+.stat.ok{color:var(--neon)}.stat.err{color:#ff8a8a}
+.mailbox{display:block;font-family:var(--mono);font-size:clamp(12px,3.4vw,14px);direction:ltr;
+  text-align:center;padding:14px;border-radius:14px;border:1px dashed rgba(62,224,95,.4);
+  background:rgba(0,0,0,.4);margin-bottom:12px;word-break:break-all}
+
+/* التطبيقات */
+.appcard{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(0,0,0,.34)}
+.appcard .hd{display:flex;align-items:center;gap:12px;margin-bottom:11px}
+.appcard .bx{width:46px;height:46px;flex:none;border-radius:13px;display:grid;place-items:center;
+  background:rgba(62,224,95,.09);border:1px solid rgba(62,224,95,.26)}
+.appcard h3{margin:0;font-family:var(--display);font-size:15px;letter-spacing:.05em;direction:ltr}
+.appcard p{margin:0 0 12px;font-size:12.3px;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tags span{font-family:var(--mono);font-size:9.5px;letter-spacing:.07em;padding:4px 9px;border-radius:999px;
+  border:1px solid var(--line);color:var(--muted)}
+.tags span.ok{border-color:rgba(62,224,95,.45);color:var(--neon)}
+details{margin-top:13px;border-top:1px solid var(--line);padding-top:11px}
+summary{font-family:var(--mono);font-size:11px;letter-spacing:.09em;color:var(--neon);cursor:pointer}
+details ol{margin:10px 0 0;padding-inline-start:18px;font-size:12.2px;color:var(--muted)}
+details li{margin-bottom:6px}
+
+/* قائمة الروابط (بديل الكرة) */
+.listlinks{display:grid;gap:9px}
+.listlinks a{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;
+  padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.34);transition:.2s}
+.listlinks a:hover{border-color:rgba(62,224,95,.5);background:rgba(16,34,24,.6)}
+.listlinks img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid rgba(62,224,95,.3)}
+.listlinks b{display:block;font-size:13.5px;font-weight:600}
+.listlinks s{display:block;text-decoration:none;font-family:var(--mono);font-size:10.5px;color:var(--muted);direction:ltr}
+[dir="rtl"] .listlinks s{text-align:right}
+.listlinks i{font-style:normal;color:var(--neon)}
+[dir="ltr"] .listlinks i{transform:scaleX(-1)}
+
+/* ====================== الإقلاع ====================== */
+#boot{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;
+  transition:opacity .6s ease,visibility .6s}
+#boot.gone{opacity:0;visibility:hidden}
+#boot .in{text-align:center;width:min(80vw,300px)}
+#boot .rng{width:66px;height:66px;margin:0 auto 18px;border-radius:50%;
+  border:2px solid rgba(62,224,95,.18);border-top-color:var(--neon);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#boot h2{margin:0;font-family:var(--display);font-weight:800;font-size:19px;letter-spacing:.24em;
+  color:var(--neon);direction:ltr}
+#boot p{margin:8px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<video id="bg" autoplay muted loop playsinline preload="auto" poster="bg-poster.jpg" aria-hidden="true"><source src="bg.mp4" type="video/mp4"></video>
+<div class="fade" aria-hidden="true"></div>
+
+<!-- ====================== الكرة ====================== -->
+<div id="sphere"></div>
+
+<header class="top">
+  <span class="mark">SRT KRATOS</span>
+  <span class="right">
+    <button class="sw" id="listBtn" type="button" title="قائمة الروابط">☰</button>
+    <button class="sw" data-lang="ar" aria-pressed="true">عربي</button>
+    <button class="sw" data-lang="en" aria-pressed="false">EN</button>
+  </span>
+</header>
+
+<div class="bottom" id="bottom">
+<div class="readout" id="readout" aria-hidden="true"><b></b><s></s></div>
+
+<div class="ident">
+  <div class="me">
+    <span class="av"><img src="avatar.jpg" alt="SRT_KRATOS"></span>
+    <h1>SRT_KRATOS</h1>
+  </div>
+  <p data-ar="صانع محتوى بلود سترايك · مؤسس سيرفر SRT LEADERS" data-en="Blood Strike content creator · Founder of SRT LEADERS"></p>
+  <div><span class="live"><b></b><span data-ar="متاح للتعاون" data-en="OPEN FOR COLLABS"></span></span></div>
+</div>
+
+<p class="hintline" id="hint" data-ar="اسحب لتدور حول الثقب · اضغط على المنصة" data-en="Drag to orbit the halo · tap a platform"></p>
+
+<nav class="bar">
+  <button class="pill key" type="button" data-sheet="services">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 5.2 5.6.7-4.1 3.9 1.1 5.6L12 14.7 6.9 17.4 8 11.8 3.9 7.9l5.7-.7z"/></svg>
+    <span data-ar="الخدمات" data-en="Services"></span>
+  </button>
+  <button class="pill" type="button" data-sheet="apps">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+    <span data-ar="تطبيقاتي" data-en="Apps"></span>
+  </button>
+  <button class="pill" type="button" data-sheet="contact">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+    <span data-ar="تواصل" data-en="Contact"></span>
+  </button>
+</nav>
+</div>
+
+<!-- ====================== الخدمات ====================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol><symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol><symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 19 5"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8.5 20h7"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3 8 7.5 9.5 4.5-1.5 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.3a6.5 6.5 0 0 0 13 0M12 17.8v3.2M8.6 21h6.8"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></symbol><symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.7h3.6a1.7 1.7 0 0 1 0 3.4H10.9a1.7 1.7 0 0 0 0 3.4h3.7"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol></defs></svg>
+<div class="sheet" id="sh-services" role="dialog" aria-modal="true" aria-labelledby="t-svc">
+  <div class="veil" data-close></div>
+  <div class="card">
+    <button class="x" type="button" data-close aria-label="إغلاق">×</button>
+    <div class="grab"></div>
+    <h2 id="t-svc" data-ar="الخدمات والمشاريع" data-en="Services & projects"></h2>
+    <p class="sub" data-ar="أنظمة بنيتها وتعمل فعلاً. اختر ما يناسبك واطلبه." data-en="Systems I built that run for real. Pick what fits and request it."></p>
+    <div class="tabs" id="tabs"><button type="button" data-cat="all" aria-pressed="true" data-ar="الكل" data-en="All"></button><button type="button" data-cat="auto" aria-pressed="false" data-ar="الأتمتة" data-en="Automation"></button><button type="button" data-cat="discord" aria-pressed="false" data-ar="ديسكورد" data-en="Discord"></button><button type="button" data-cat="apps" aria-pressed="false" data-ar="تطبيقات" data-en="Apps"></button><button type="button" data-cat="gaming" aria-pressed="false" data-ar="ألعاب" data-en="Gaming"></button></div>
+    <div class="proj" id="proj"><article data-cat="auto"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-send"/></svg></span><div><h3 data-ar="Srt Posting — النشر المتعدد" data-en="Srt Posting — Multi-platform publishing"></h3><p data-ar="ترسل الفيديو لبوت تيليغرام وتكتب متى تريد النشر بجملة عادية، فيفهم الذكاء الاصطناعي الموعد ويكتب العنوان والوصف والهاشتاغات وينشر على تيك توك وإنستغرام ويوتيوب وصفحة فيسبوك." data-en="Send a video to a Telegram bot and say when to post in plain words. AI reads the time, writes the title, caption and hashtags, then publishes to TikTok, Instagram, YouTube and your Facebook Page."></p><div class="tg"><span class="hot">LIVE</span><span>TELEGRAM</span><span>AI</span><span>4 PLATFORMS</span><span>SELLING SOON</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="auto"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-radar"/></svg></span><div><h3 data-ar="Lead Hunter — صائد العملاء" data-en="Lead Hunter"></h3><p data-ar="يبحث عن أصحاب الأعمال المحتملين في أي مدينة أو دولة، يقيّم كل عميل من ١ إلى ١٠، ويكتب رسالة تواصل جاهزة بالقناة الأنسب. اشتراك شهري وأول شهر مجاني." data-en="Finds prospective businesses in any city or country, scores each lead 1 to 10 and writes a ready outreach message for the best channel. Monthly subscription, first month free."></p><div class="tg"><span class="hot">LIVE</span><span>TELEGRAM</span><span>AI</span><span class="hot">FOR SALE</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="auto"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-cal"/></svg></span><div><h3 data-ar="وكيل حجز واتساب" data-en="WhatsApp Booking Agent"></h3><p data-ar="وكيل ذكاء اصطناعي على واتساب يرد على المرضى بلغتهم ولهجتهم، يحجز المواعيد بالساعة، يرسل موقع العيادة على الخريطة ويجهّز جدولاً منظماً للطبيب." data-en="An AI agent on WhatsApp that answers patients in their own language, books hourly appointments, shares the clinic map location and prepares a clean schedule for the doctor."></p><div class="tg"><span class="hot">LIVE</span><span>WHATSAPP</span><span>AI</span><span class="hot">FOR SALE</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="auto"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-book"/></svg></span><div><h3 data-ar="Knowledge Bot — بوت المعرفة" data-en="Knowledge Bot"></h3><p data-ar="ترفع مستنداتك فيصبح مساعداً يجيب زبائنك منها فقط ويذكر المصدر، وينبّهك بالأسئلة التي لم يجد لها جواباً. يخدم عدة عملاء، لكل واحد صفحته الخاصة." data-en="Upload your documents and it becomes an assistant that answers customers only from them, cites the source and alerts you to unanswered questions. Multi-client, with a private page for each."></p><div class="tg"><span class="hot">LIVE</span><span>AI</span><span>MULTI-CLIENT</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="auto"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-mail"/></svg></span><div><h3 data-ar="مساعد البريد الذكي" data-en="AI Email Assistant"></h3><p data-ar="يصنّف رسائل Gmail ويحدد أولويتها ويلخّصها بالعربية ويجهّز مسودة رد، وبضغطة زر على تيليغرام ترسلها أو تتجاهلها." data-en="Sorts Gmail, ranks priority, summarizes in Arabic and drafts a reply. One tap on Telegram sends or discards it."></p><div class="tg"><span class="hot">LIVE</span><span>GMAIL</span><span>TELEGRAM</span><span>AI</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="auto"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-receipt"/></svg></span><div><h3 data-ar="مستخرج الفواتير" data-en="AI Invoice Extractor"></h3><p data-ar="ترفع فاتورة PDF أو صورة فيستخرج الذكاء الاصطناعي بياناتها ويسجّلها في Google Sheets ويرسل لك ملخصاً على تيليغرام." data-en="Drop a PDF or photo invoice. AI extracts the fields, logs them to Google Sheets and sends a summary to Telegram."></p><div class="tg"><span class="hot">LIVE</span><span>SHEETS</span><span>AI</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="auto"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-target"/></svg></span><div><h3 data-ar="تأهيل العملاء بالذكاء الاصطناعي" data-en="AI Lead Qualification"></h3><p data-ar="نموذج على موقعك يستقبل الطلب ويقيّمه الذكاء الاصطناعي ويحفظه في CRM ويرد على العميل خلال دقائق. هو نفسه النموذج في أسفل هذه الصفحة." data-en="A form on your site: AI qualifies each request, stores it in a CRM and replies to the lead within minutes. It is the very form at the bottom of this page."></p><div class="tg"><span class="hot">LIVE</span><span>CRM</span><span>AI</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="discord"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trophy"/></svg></span><div><h3 data-ar="بوت حجز البطولات" data-en="Tournament Registration Bot"></h3><p data-ar="بوت ديسكورد يسجّل اللاعبين في البطولات، ينشر القواعد، يعلن الفائز ويحتفظ بقائمة مؤكدة للإدارة. أبيعه كخدمة لسيرفرات الإيسبورتس." data-en="A Discord bot that registers players, posts the rules, announces the winner and keeps an admin-confirmed list. Sold as a service to esports servers."></p><div class="tg"><span class="hot">LIVE</span><span>DISCORD</span><span class="hot">FOR SALE</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="discord"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-shield"/></svg></span><div><h3 data-ar="SRT BOT — مدير سيرفرات ذكي" data-en="SRT BOT — AI server manager"></h3><p data-ar="بوت يبني ويدير سيرفر ديسكورد بأوامر بلغة عادية: القنوات والحماية والسجلات والمستويات والسحوبات وإعلانات يوتيوب. بنظام اشتراك شهري." data-en="A bot that builds and manages a Discord server from plain-language commands: channels, moderation and logs, levels, giveaways and YouTube announcements. Monthly subscription."></p><div class="tg"><span class="hot">LIVE</span><span>DISCORD</span><span>AI</span><span class="hot">FOR SALE</span></div><div class="act"><button class="mini" type="button" data-req data-ar="اطلب هذا" data-en="Request this"></button></div></div></article><article data-cat="apps"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-mic"/></svg></span><div><h3 data-ar="SRT MUTE" data-en="SRT MUTE"></h3><p data-ar="يكتم كل ميكروفونات جهازك بضغطة زر واحدة أثناء البث، على مستوى ويندوز نفسه فيشمل OBS وديسكورد واللعبة معاً." data-en="Mutes every microphone on your PC with one hotkey while streaming, at the Windows level so OBS, Discord and the game all go silent at once."></p><div class="tg"><span class="hot">LIVE</span><span>WINDOWS</span><span>FREE</span><span>AUTO-UPDATE</span></div><div class="act"><button class="mini" type="button" data-open="apps" data-ar="تحميل التطبيق" data-en="Get the app"></button></div></div></article><article data-cat="apps"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-link"/></svg></span><div><h3 data-ar="MAKE — منصة الروابط" data-en="MAKE — link-in-bio platform"></h3><p data-ar="منصة تشبه Linktree: تختار اسمك فيصبح رابطك، وتجمع منصاتك ومعلومات التواصل في صفحة واحدة سريعة وخفيفة." data-en="A Linktree-style platform: pick your name and it becomes your link, with all your platforms and contact details on one fast, light page."></p><div class="tg"><span>BETA</span><span>WEB</span></div><div class="act"><a class="mini" href="https://make.makekratos.workers.dev" target="_blank" rel="noopener" data-ar="افتح المنصة" data-en="Open the platform"></a></div></div></article><article data-cat="gaming"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-coin"/></svg></span><div><h3 data-ar="شحن ذهب Blood Strike" data-en="Blood Strike Gold top-ups"></h3><p data-ar="شحن ذهب بلود سترايك: ٣٠٠ دج لكل ١٠٠ ذهب. الدفع عبر بريدي موب وCCP وBinance وUSDT وBybit، والطلب عبر ديسكورد." data-en="Blood Strike Gold top-ups: 300 DZD per 100 Gold. Pay with BaridiMob, CCP, Binance, USDT or Bybit and order through Discord."></p><div class="tg"><span class="hot">FOR SALE</span><span>BLOOD STRIKE</span></div><div class="act"><a class="mini" href="https://discord.gg/Qv8dpE6sJz" target="_blank" rel="noopener" data-ar="اطلب عبر ديسكورد" data-en="Order on Discord"></a></div></div></article><article data-cat="gaming"><span class="ic"><svg width="20" height="20" fill="none" stroke="#e4ece7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-star"/></svg></span><div><h3 data-ar="رفع الرانك والتدريب" data-en="Rank boosting &amp; coaching"></h3><p data-ar="رفع رانك وتدريب في بلود سترايك من لاعب Legendary في وضعي Ranked وClash Squad. الطلبات عبر سيرفر ديسكورد." data-en="Rank boosting and coaching in Blood Strike from a Legendary player in both Ranked and Clash Squad. Requests go through the Discord server."></p><div class="tg"><span class="hot">FOR SALE</span><span>BLOOD STRIKE</span></div><div class="act"><a class="mini" href="https://discord.gg/Qv8dpE6sJz" target="_blank" rel="noopener" data-ar="اطلب عبر ديسكورد" data-en="Order on Discord"></a></div></div></article></div>
+
+    <div class="formhead" id="formAnchor">
+      <h3 data-ar="اطلب خدمتك" data-en="Request a service"></h3>
+      <p data-ar="اكتب ما تحتاجه وسيصلك رد خلال دقائق." data-en="Describe what you need and get a reply within minutes."></p>
+    </div>
+    <form id="leadForm" novalidate>
+      <label><span data-ar="الاسم" data-en="Name"></span><input name="name" required autocomplete="name" maxlength="100"></label>
+      <label><span data-ar="البريد الإلكتروني" data-en="Email"></span><input name="email" type="email" required autocomplete="email" dir="ltr" maxlength="150"></label>
+      <label><span data-ar="الشركة أو المشروع" data-en="Company or project"></span><input name="company" maxlength="120"></label>
+      <label><span data-ar="ماذا تريد أن تؤتمت؟" data-en="What do you need?"></span><textarea name="message" required maxlength="2000"></textarea></label>
+      <div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+      <button class="btn" type="submit" id="leadBtn" data-ar="أرسل الطلب" data-en="Send request"></button>
+      <p class="stat" id="leadStatus" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</div>
+
+<!-- ====================== التطبيقات ====================== -->
+<div class="sheet" id="sh-apps" role="dialog" aria-modal="true" aria-labelledby="t-app">
+  <div class="veil" data-close></div>
+  <div class="card">
+    <button class="x" type="button" data-close aria-label="إغلاق">×</button>
+    <div class="grab"></div>
+    <h2 id="t-app" data-ar="تطبيقاتي" data-en="My apps"></h2>
+    <p class="sub" data-ar="برامج صنعتها بنفسي ومتاحة لك مجاناً." data-en="Software I built myself, free for you to use."></p>
+    <div class="appcard">
+      <div class="hd">
+        <span class="bx" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3ee05f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.3a6.5 6.5 0 0 0 13 0"/><path d="M12 17.8v3.2M8.6 21h6.8"/>
+          </svg>
+        </span>
+        <h3>SRT MUTE</h3>
+      </div>
+      <p data-ar="يكتم كل ميكروفونات جهازك بضغطة زر واحدة أثناء البث. الكتم على مستوى ويندوز نفسه، فيشمل OBS وديسكورد واللعبة في اللحظة ذاتها، مع واجهة تختار منها الزر وتعمل في الخلفية." data-en="Mutes every microphone on your PC with one hotkey while streaming. It mutes at the Windows level, so OBS, Discord and the game all go silent at once — with a control panel for your own hotkey and a background mode."></p>
+      <div class="tags"><span class="ok">WINDOWS 10 / 11</span><span>FREE</span><span>AUTO-UPDATE</span></div>
+      <div class="two">
+        <a class="btn" href="https://github.com/srtkratos/srtkratos.github.io/releases/latest/download/SRT-MUTE-Setup.exe" data-ar="تحميل المثبّت" data-en="Download installer"></a>
+        <a class="btn ghost" href="apps/SRT-MUTE.zip" download data-ar="ZIP" data-en="ZIP"></a>
+      </div>
+      <details>
+        <summary data-ar="طريقة التثبيت" data-en="How to install"></summary>
+        <ol>
+          <li data-ar="شغّل المثبّت SRT-MUTE-Setup.exe بضغطتين — لا يحتاج فك ضغط ولا أي برنامج آخر." data-en="Run SRT-MUTE-Setup.exe — no extraction and nothing else to install."></li>
+          <li data-ar="إن ظهرت شاشة ويندوز الزرقاء اضغط More info ثم Run anyway — المثبّت غير موقّع رقمياً فقط." data-en="If the blue Windows screen appears, click More info then Run anyway — the installer simply isn't code-signed."></li>
+          <li data-ar="الزر الافتراضي F8، وتغيّره من داخل التطبيق بضغطة واحدة." data-en="Default hotkey is F8; change it inside the app with a single click."></li>
+        </ol>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- ====================== التواصل ====================== -->
+<div class="sheet" id="sh-contact" role="dialog" aria-modal="true" aria-labelledby="t-con">
+  <div class="veil" data-close></div>
+  <div class="card">
+    <button class="x" type="button" data-close aria-label="إغلاق">×</button>
+    <div class="grab"></div>
+    <h2 id="t-con" data-ar="للأعمال والتعاون" data-en="Business & collabs"></h2>
+    <p class="sub" data-ar="إعلانات، رعايات، وتعاون مع صناع المحتوى." data-en="Ads, sponsorships and creator collaborations."></p>
+    <a class="mailbox" href="mailto:daouiyacine170@gmail.com">daouiyacine170@gmail.com</a>
+    <div class="two">
+      <button class="btn" type="button" id="copyMail" data-ar="انسخ الإيميل" data-en="Copy email"></button>
+      <a class="btn ghost" href="mailto:daouiyacine170@gmail.com" data-ar="افتح البريد" data-en="Open mail"></a>
+    </div>
+    <p class="stat" id="mailToast" role="status"></p>
+  </div>
+</div>
+
+<!-- ====================== قائمة الروابط ====================== -->
+<div class="sheet" id="sh-list" role="dialog" aria-modal="true" aria-labelledby="t-lst">
+  <div class="veil" data-close></div>
+  <div class="card">
+    <button class="x" type="button" data-close aria-label="إغلاق">×</button>
+    <div class="grab"></div>
+    <h2 id="t-lst" data-ar="كل المنصات" data-en="All platforms"></h2>
+    <p class="sub" data-ar="نفس روابط الكرة، في قائمة." data-en="The same links from the sphere, as a list."></p>
+    <nav class="listlinks" id="listLinks"></nav>
+  </div>
+</div>
+
+<div id="boot"><div class="in">
+  <div class="rng"></div>
+  <h2>SRT KRATOS</h2>
+  <p>LOADING</p>
+</div></div>
+
+<noscript>
+  <div style="position:fixed;inset:0;z-index:60;background:#04070c;padding:26px;overflow:auto">
+    <h1 style="color:#3ee05f;font-family:system-ui">SRT_KRATOS</h1>
+    <p style="line-height:2.2">
+      <a href="https://discord.gg/Qv8dpE6sJz" style="color:#eef4f0">Discord</a> ·
+      <a href="https://www.tiktok.com/@srt_kratos" style="color:#eef4f0">TikTok</a> ·
+      <a href="https://www.instagram.com/srt_kratos" style="color:#eef4f0">Instagram</a> ·
+      <a href="https://www.youtube.com/@SRT_KRATOS" style="color:#eef4f0">YouTube</a> ·
+      <a href="https://kick.com/srt-kratos" style="color:#eef4f0">Kick</a> ·
+      <a href="https://www.twitch.tv/srtkratos" style="color:#eef4f0">Twitch</a>
+    </p>
+    <p style="color:#eef4f0">daouiyacine170@gmail.com</p>
+  </div>
+</noscript>
+<div class="grain" aria-hidden="true"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== المنصات ===================== */
+var PLATFORMS = [
+  { id:'discord',   url:'https://discord.gg/Qv8dpE6sJz',          img:'ic-discord.jpg',   ar:'ديسكورد',  en:'Discord',   h:'discord.gg/Qv8dpE6sJz' },
+  { id:'tiktok',    url:'https://www.tiktok.com/@srt_kratos',     img:'ic-tiktok.jpg',    ar:'تيك توك',  en:'TikTok',    h:'@srt_kratos' },
+  { id:'instagram', url:'https://www.instagram.com/srt_kratos',   img:'ic-instagram.jpg', ar:'إنستغرام', en:'Instagram', h:'@srt_kratos' },
+  { id:'youtube',   url:'https://www.youtube.com/@SRT_KRATOS',    img:'ic-youtube.jpg',   ar:'يوتيوب',   en:'YouTube',   h:'@SRT_KRATOS' },
+  { id:'kick',      url:'https://kick.com/srt-kratos',            img:'ic-kick.jpg',      ar:'كيك',      en:'Kick',      h:'kick.com/srt-kratos' },
+  { id:'twitch',    url:'https://www.twitch.tv/srtkratos',        img:'ic-twitch.jpg',    ar:'تويتش',    en:'Twitch',    h:'twitch.tv/srtkratos' }
+];
+
+var host = document.getElementById('sphere');
+var orbs = [];
+
+/* توزيع متساوٍ على سطح الكرة (حلزون فيبوناتشي) */
+function fib(n, i){
+  var y = 1 - (i / (n - 1)) * 2;
+  var r = Math.sqrt(Math.max(0, 1 - y*y));
+  var th = i * Math.PI * (3 - Math.sqrt(5));
+  return { x: Math.cos(th) * r, y: y, z: Math.sin(th) * r };
+}
+
+PLATFORMS.forEach(function(p, i){
+  var a = document.createElement('a');
+  a.className = 'orb';
+  a.href = p.url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.setAttribute('aria-label', p.en);
+  a.innerHTML = '<span class="disc" style="background-image:url(' + p.img + ')"></span>';
+  a.__p = fib(PLATFORMS.length, i);
+  a.__data = p;
+  host.appendChild(a);
+  orbs.push(a);
+});
+
+/* قائمة الروابط البديلة */
+var listHost = document.getElementById('listLinks');
+PLATFORMS.forEach(function(p){
+  var a = document.createElement('a');
+  a.href = p.url; a.target = '_blank'; a.rel = 'noopener';
+  a.innerHTML = '<img src="' + p.img + '" alt=""><span><b data-ar="' + p.ar + '" data-en="' + p.en + '"></b><s>' + p.h + '</s></span><i>←</i>';
+  listHost.appendChild(a);
+});
+
+/* ===================== مدار الأيقونات حول هالة الثقب ===================== */
+var VW = 720, VH = 1280, HX = 468, HY = 238;      /* مركز الهالة داخل الفيديو (بكسل الفيديو) */
+var cx = 0, cy = 0, RX = 180, SZ = 64, KF = 0.5, TILT = -0.32;
+var ang = 0, vel = 0.00042, dragging = false, moved = 0, lx = 0, ly = 0, lastT = 0;
+var front = null;
+
+function layout(){
+  var w = innerWidth, h = innerHeight;
+  var wide = w / h > 0.8;                           /* على الشاشات العريضة: الفيديو بالارتفاع الكامل في الوسط */
+  var sc = wide ? h / VH : Math.max(w / VW, h / VH);
+  var offX = wide ? (w - VW * sc) / 2 : w - VW * sc;
+  cx = offX + HX * sc;
+  RX = Math.min(235 * sc, w * 0.34);
+  SZ = Math.max(48, Math.min(84, RX * 0.36));
+  cy = Math.max(HY * sc + 46 * sc, 92 + RX * 0.62);
+  var m = RX * 1.02 + SZ * 0.6 + 4;
+  cx = Math.max(m, Math.min(w - m, cx));
+}
+
+function place(){
+  var cT = Math.cos(TILT), sT = Math.sin(TILT);
+  var n = orbs.length, best = null, bestD = -2;
+  for(var i = 0; i < n; i++){
+    var o = orbs[i];
+    var th = ang + i * 6.283185 / n;
+    var lx2 = RX * Math.cos(th), ly2 = RX * KF * Math.sin(th);
+    var d = Math.sin(th);                          /* +1 = أقرب إليك */
+    var x = cx + lx2 * cT - ly2 * sT;
+    var y = cy + lx2 * sT + ly2 * cT;
+    var size = SZ * (0.78 + 0.3 * (d + 1) / 2);
+    o.style.width = o.style.height = size.toFixed(1) + 'px';
+    o.style.transform = 'translate3d(' + (x - size / 2).toFixed(1) + 'px,' + (y - size / 2).toFixed(1) + 'px,0)';
+    o.style.opacity = (0.5 + 0.5 * (d + 1) / 2).toFixed(3);
+    o.style.zIndex = String(200 + Math.round(d * 100));
+    o.style.pointerEvents = d > -0.5 ? 'auto' : 'none';
+    var near = d > 0.62;
+    if(near !== o.__near){ o.classList.toggle('near', near); o.__near = near; }
+    if(d > bestD){ bestD = d; best = o; }
+  }
+  if(best !== front){ front = best; paintTags(); }
+}
+
+var ro = document.getElementById('readout');
+var roName = ro.firstChild, roHandle = ro.lastChild;
+function paintTags(){
+  if(!front) return;
+  var d = front.__data;
+  roName.textContent = d[lang] || d.en;
+  roHandle.textContent = d.h;
+  ro.classList.remove('flip');
+  void ro.offsetWidth;
+  ro.classList.add('flip');
+}
+
+var prev = 0;
+function loop(ts){
+  var dt = Math.min(80, (ts || 0) - prev) || 16;
+  prev = ts || 0;
+  if(!dragging){
+    ang += vel * dt;
+    var decay = Math.exp(-dt / 700);
+    vel = vel * decay + 0.00042 * (1 - decay);
+  }
+  place();
+  requestAnimationFrame(loop);
+}
+
+/* ===================== السحب ===================== */
+function start(x, y){
+  dragging = true; moved = 0; lx = x; ly = y; lastT = performance.now();
+  host.classList.add('drag');
+  var h = document.getElementById('hint');
+  if(h) h.style.opacity = '0';
+  var v = document.getElementById('bg'); if(v && v.paused){ try{ v.play(); }catch(e){} }
+}
+function moveTo(x, y){
+  if(!dragging) return;
+  var now = performance.now(), dt = Math.max(8, now - lastT);
+  var dx = x - lx, dy = y - ly;
+  moved += Math.abs(dx) + Math.abs(dy);
+  ang += dx * 0.011;
+  KF = Math.max(0.16, Math.min(0.95, KF + dy * 0.0035));   /* السحب العمودي يغيّر ميلان المدار */
+  vel = (dx * 0.011) / dt;
+  lx = x; ly = y; lastT = now;
+  place();
+}
+function end(){ dragging = false; host.classList.remove('drag'); }
+
+host.addEventListener('mousedown', function(e){ e.preventDefault(); start(e.clientX, e.clientY); });
+addEventListener('mousemove', function(e){ moveTo(e.clientX, e.clientY); });
+addEventListener('mouseup', end);
+host.addEventListener('touchstart', function(e){ start(e.touches[0].clientX, e.touches[0].clientY); }, {passive:true});
+host.addEventListener('touchmove', function(e){
+  if(e.cancelable) e.preventDefault();
+  moveTo(e.touches[0].clientX, e.touches[0].clientY);
+}, {passive:false});
+host.addEventListener('touchend', end, {passive:true});
+host.addEventListener('touchcancel', end, {passive:true});
+
+document.addEventListener('click', function(e){
+  if(moved > 12 && e.target.closest && e.target.closest('.orb')){
+    e.preventDefault(); e.stopPropagation();
+  }
+  moved = 0;
+}, true);
+
+addEventListener('keydown', function(e){
+  if(e.key === 'ArrowLeft')  { vel = -0.004; }
+  if(e.key === 'ArrowRight') { vel =  0.004; }
+});
+function sizeBg(){}
+function bg(){}
+
+/* ===================== الألواح ===================== */
+var openSheet = null;
+function show(name){
+  var el = document.getElementById('sh-' + name);
+  if(!el) return;
+  if(openSheet) openSheet.classList.remove('open');
+  el.classList.add('open');
+  openSheet = el;
+}
+function hide(){ if(openSheet){ openSheet.classList.remove('open'); openSheet = null; } }
+var pills = document.querySelectorAll('[data-sheet]');
+for(var pi=0;pi<pills.length;pi++){
+  (function(el){ el.addEventListener('click', function(){ show(el.dataset.sheet); }); })(pills[pi]);
+}
+document.getElementById('listBtn').addEventListener('click', function(){ show('list'); });
+document.addEventListener('click', function(e){
+  if(e.target.hasAttribute && e.target.hasAttribute('data-close')) hide();
+});
+addEventListener('keydown', function(e){ if(e.key === 'Escape') hide(); });
+
+/* ===================== الخدمات: الأقسام وزر الطلب ===================== */
+var tabBtns = document.querySelectorAll('.tabs button');
+var projCards = document.querySelectorAll('.proj article');
+for(var ti = 0; ti < tabBtns.length; ti++){
+  (function(btn){
+    btn.addEventListener('click', function(){
+      var c = btn.dataset.cat;
+      for(var a = 0; a < tabBtns.length; a++){ tabBtns[a].setAttribute('aria-pressed', String(tabBtns[a] === btn)); }
+      for(var b = 0; b < projCards.length; b++){
+        projCards[b].classList.toggle('off', !(c === 'all' || projCards[b].dataset.cat === c));
+      }
+    });
+  })(tabBtns[ti]);
+}
+var reqBtns = document.querySelectorAll('[data-req]');
+for(var ri = 0; ri < reqBtns.length; ri++){
+  (function(btn){
+    btn.addEventListener('click', function(){
+      var h = btn.closest('article').querySelector('h3');
+      var name = h.getAttribute('data-' + lang) || h.textContent;
+      var f = document.getElementById('leadForm');
+      f.elements.message.value = (lang === 'ar' ? 'أريد خدمة: ' : 'I want: ') + name;
+      document.getElementById('formAnchor').scrollIntoView({ behavior:'smooth', block:'start' });
+      setTimeout(function(){ try{ f.elements.name.focus({ preventScroll:true }); }catch(e){} }, 550);
+    });
+  })(reqBtns[ri]);
+}
+var openBtns = document.querySelectorAll('[data-open]');
+for(var oi = 0; oi < openBtns.length; oi++){
+  (function(btn){ btn.addEventListener('click', function(){ show(btn.dataset.open); }); })(openBtns[oi]);
+}
+
+/* ===================== اللغة ===================== */
+var lang = 'ar';
+function setLang(l){
+  lang = l;
+  document.documentElement.lang = l;
+  document.documentElement.dir = (l === 'ar') ? 'rtl' : 'ltr';
+  var els = document.querySelectorAll('[data-ar]');
+  for(var i=0;i<els.length;i++){ els[i].textContent = els[i].getAttribute('data-' + l); }
+  var bs = document.querySelectorAll('.sw[data-lang]');
+  for(var j=0;j<bs.length;j++){ bs[j].setAttribute('aria-pressed', String(bs[j].dataset.lang === l)); }
+  paintTags();
+  try{ localStorage.setItem('srt-lang', l); }catch(e){}
+}
+var lb = document.querySelectorAll('.sw[data-lang]');
+for(var k=0;k<lb.length;k++){
+  (function(el){ el.addEventListener('click', function(){ setLang(el.dataset.lang); }); })(lb[k]);
+}
+var saved = null; try{ saved = localStorage.getItem('srt-lang'); }catch(e){}
+
+/* ===================== نسخ الإيميل ===================== */
+document.getElementById('copyMail').addEventListener('click', function(){
+  var t = document.getElementById('mailToast'), txt = 'daouiyacine170@gmail.com';
+  function ok(){ t.className = 'stat ok'; t.textContent = (lang === 'ar') ? 'تم النسخ ✓' : 'Copied ✓';
+                 setTimeout(function(){ t.textContent = ''; }, 2400); }
+  try{ navigator.clipboard.writeText(txt).then(ok, function(){ t.textContent = txt; }); }
+  catch(e){ t.textContent = txt; }
+});
+
+/* ===================== نموذج الطلب ===================== */
+var LEAD_URL = 'https://n8n-production-ed91895e.up.railway.app/webhook/new-lead';
+var form = document.getElementById('leadForm');
+var st = document.getElementById('leadStatus');
+var lbtn = document.getElementById('leadBtn');
+function say(ar, en, cls){ st.textContent = (lang === 'ar') ? ar : en; st.className = 'stat ' + (cls || ''); }
+form.addEventListener('submit', function(e){
+  e.preventDefault();
+  var f = form.elements;
+  if(f.website.value) return;
+  var name = f.name.value.trim(), email = f.email.value.trim(), msg = f.message.value.trim();
+  if(!name || !msg || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    say('املأ الاسم والإيميل الصحيح ووصف طلبك.','Please fill in your name, a valid email and your request.','err'); return;
+  }
+  var body = new URLSearchParams({ name:name, email:email, company:f.company.value.trim(), message:msg });
+  lbtn.disabled = true; say('جاري الإرسال...','Sending...');
+  fetch(LEAD_URL, { method:'POST', mode:'no-cors', body:body }).then(function(){
+    form.reset(); say('تم الإرسال ✓ تفقد بريدك خلال دقائق.','Sent ✓ Check your inbox in a few minutes.','ok');
+  }).catch(function(){
+    say('تعذّر الإرسال، حاول مرة أخرى أو راسلني على الإيميل.','Could not send. Try again or email me.','err');
+  }).then(function(){ lbtn.disabled = false; });
+});
+
+/* ===================== الإقلاع ===================== */
+addEventListener('resize', function(){ layout(); sizeBg(); place(); });
+
+/* الشريط السفلي يتغيّر ارتفاعه مع الخطوط واللغة، فتُعاد قياسات الكرة معه */
+if(window.ResizeObserver){
+  var ro2 = new ResizeObserver(function(){ layout(); place(); });
+  ro2.observe(document.getElementById('bottom'));
+}
+if(document.fonts && document.fonts.ready){
+  document.fonts.ready.then(function(){ layout(); place(); });
+}
+setTimeout(function(){ layout(); place(); }, 700);
+layout(); sizeBg();
+setLang(saved || (((navigator.language || 'ar').slice(0,2) === 'ar') ? 'ar' : 'en'));
+place();
+requestAnimationFrame(loop);
+setTimeout(function(){ document.getElementById('boot').classList.add('gone'); }, 900);
+
+})();
+</script>
+</body>
+</html>
