@@ -242,7 +242,7 @@ details li{margin-bottom:6px}
   <div><span class="live"><b></b><span data-ar="متاح للتعاون" data-en="OPEN FOR COLLABS"></span></span></div>
 </div>
 
-<p class="hintline" id="hint" data-ar="اسحب لتدحرج الأيقونات مع هالة الثقب · اضغط على المنصة" data-en="Drag to roll the icons along the halo · tap a platform"></p>
+<p class="hintline" id="hint" data-ar="اسحب لتدحرج الأيقونات مع جناح الثقب · اضغط على المنصة" data-en="Drag to roll the icons along the wing · tap a platform"></p>
 
 <nav class="bar">
   <button class="pill key" type="button" data-sheet="services">
@@ -424,16 +424,17 @@ PLATFORMS.forEach(function(p){
 
 /* ===================== مدار الأيقونات حول هالة الثقب ===================== */
 var VW = 720, VH = 1280;
-/* مسار تدفق الأيقونات: يتبع جناح الثقب، ينزل على الجهة اليسرى ويعود من اليمنى (بكسل الفيديو) */
-var CTRL = [[410,90],[330,260],[250,500],[185,720],[150,930],[215,1060],[300,950],[400,760],[470,520],[470,280]];
-var TAB = [], TN = 360, SZ = 60;
-var ang = 0, vel = 0.00004, dragging = false, moved = 0, lx = 0, ly = 0, lastT = 0;
+/* مسار الأيقونات (مفتوح): تبدأ من أعلى عند الخط الأحمر، تنزل مع جناح الثقب، تلتف عند الأسفل، ثم تصعد وتختفي (بكسل الفيديو) */
+var CTRL = [[440,12],[405,100],[335,260],[318,350],[270,470],[240,600],[200,720],[165,840],[172,925],[210,950],[262,895],[322,815],[360,720],[384,640]];
+var TAB = [], TN = 320, SZ = 60, S_BOT = 0.62;
+var ang = 0, vel = 0.00005, dragging = false, moved = 0, lx = 0, ly = 0, lastT = 0;
 var front = null;
 
 function cr(a, b, c, d, u){                         /* Catmull-Rom */
   var u2 = u*u, u3 = u2*u;
   return 0.5 * ((2*b) + (-a + c)*u + (2*a - 5*b + 4*c - d)*u2 + (-a + 3*b - 3*c + d)*u3);
 }
+function sstep(a, b, x){ x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
 function layout(){
   var w = innerWidth, h = innerHeight;
   var wide = w / h > 0.8;
@@ -441,56 +442,57 @@ function layout(){
   var offX = (w - VW * sc) / 2;
   var stack = document.getElementById('bottom');
   var used = stack ? stack.getBoundingClientRect().height : 260;
-  var yTop = 78, yBot = h - used - 40;
-  var f = Math.min(1, (yBot - yTop) / (970 * sc));
-  SZ = Math.max(48, Math.min(74, 92 * sc));
+  var yTop = 66, yBot = h - used - 36;
+  var f = Math.min(1, (yBot - yTop) / (940 * sc));
+  SZ = Math.max(48, Math.min(76, 94 * sc));
   var pts = [], n = CTRL.length, k, u;
-  for(k = 0; k < n; k++){
-    var a = CTRL[(k+n-1)%n], b = CTRL[k], c = CTRL[(k+1)%n], d = CTRL[(k+2)%n];
+  for(k = 0; k < n - 1; k++){
+    var a = CTRL[Math.max(0, k-1)], b = CTRL[k], c = CTRL[k+1], d = CTRL[Math.min(n-1, k+2)];
     for(u = 0; u < 1; u += 1/24){
       pts.push([cr(a[0],b[0],c[0],d[0],u), cr(a[1],b[1],c[1],d[1],u)]);
     }
   }
-  var scr = pts.map(function(q){ return [offX + q[0]*sc, yTop + (q[1]-90)*sc*f]; });
-  /* جدول بمسافات متساوية على طول المسار */
+  pts.push(CTRL[n-1]);
+  var scr = pts.map(function(q){ return [offX + q[0]*sc, yTop + (q[1]-12)*sc*f]; });
   var cum = [0], m = scr.length, tot = 0;
-  for(k = 1; k <= m; k++){
-    var p0 = scr[k-1], p1 = scr[k % m];
-    tot += Math.hypot(p1[0]-p0[0], p1[1]-p0[1]); cum.push(tot);
+  for(k = 1; k < m; k++){
+    tot += Math.hypot(scr[k][0]-scr[k-1][0], scr[k][1]-scr[k-1][1]); cum.push(tot);
   }
   TAB = []; var seg = 0;
-  for(k = 0; k < TN; k++){
+  for(k = 0; k <= TN; k++){
     var target = tot * k / TN;
-    while(seg < m-1 && cum[seg+1] < target) seg++;
-    var span = (cum[seg+1]-cum[seg]) || 1, r = (target-cum[seg])/span;
-    var A = scr[seg], B = scr[(seg+1) % m];
+    while(seg < m-2 && cum[seg+1] < target) seg++;
+    var span = (cum[seg+1]-cum[seg]) || 1, r = Math.max(0, Math.min(1, (target-cum[seg])/span));
+    var A = scr[seg], B = scr[seg+1];
     TAB.push([A[0]+(B[0]-A[0])*r, A[1]+(B[1]-A[1])*r]);
   }
 }
 
 function place(){
-  var n = orbs.length, best = null, bestD = -2;
+  var n = orbs.length, best = null, bestW = -1;
   if(!TAB.length) return;
   for(var i = 0; i < n; i++){
     var o = orbs[i];
     var s = ((ang + i / n) % 1 + 1) % 1;
-    var fi = s * TN, i0 = Math.floor(fi) % TN, i1 = (i0 + 1) % TN, r = fi - Math.floor(fi);
-    var A = TAB[i0], B = TAB[i1];
+    var fi = s * TN, i0 = Math.min(TN - 1, Math.floor(fi)), r = fi - i0;
+    var A = TAB[i0], B = TAB[i0 + 1];
     var x = A[0] + (B[0]-A[0]) * r, y = A[1] + (B[1]-A[1]) * r;
-    var ia = (i0 + TN - 3) % TN, ib = (i0 + 3) % TN;
-    var ty = TAB[ib][1] - TAB[ia][1], tx = TAB[ib][0] - TAB[ia][0];
-    var d = Math.max(-1, Math.min(1, ty / (Math.hypot(tx, ty) || 1) * 1.6));   /* +1 = يهبط (الجهة القريبة) */
-    var size = SZ * (0.72 + 0.3 * (d + 1) / 2);
+    var vis = sstep(0, 0.1, s) * (1 - sstep(S_BOT, 1, s));          /* تظهر من الأعلى وتختفي بعد الالتفاف */
+    var grow = 0.74 + 0.3 * sstep(0, S_BOT, s) - 0.14 * sstep(S_BOT, 1, s);
+    var size = SZ * grow;
     o.style.width = o.style.height = size.toFixed(1) + 'px';
     o.style.transform = 'translate3d(' + (x - size / 2).toFixed(1) + 'px,' + (y - size / 2).toFixed(1) + 'px,0)';
-    o.style.opacity = (0.55 + 0.45 * (d + 1) / 2).toFixed(3);
-    o.style.zIndex = String(200 + Math.round(d * 100));
-    o.style.pointerEvents = 'auto';
-    var near = d > 0.55;
+    o.style.opacity = vis.toFixed(3);
+    o.style.visibility = vis < 0.01 ? 'hidden' : 'visible';
+    o.style.zIndex = String(200 + Math.round(s * 100));
+    o.style.pointerEvents = vis > 0.4 ? 'auto' : 'none';
+    var wgt = Math.exp(-Math.pow((s - S_BOT) / 0.1, 2));              /* قربها من الأسفل */
+    var near = wgt > 0.55;
     if(near !== o.__near){ o.classList.toggle('near', near); o.__near = near; }
-    if(d > bestD){ bestD = d; best = o; }
+    if(wgt > bestW){ bestW = wgt; best = o; }
   }
   if(best !== front){ front = best; paintTags(); }
+  ro.style.opacity = (0.25 + 0.75 * Math.min(1, bestW * 1.15)).toFixed(3);   /* الاسم يتبدّل تدريجياً */
 }
 
 var ro = document.getElementById('readout');
@@ -512,7 +514,7 @@ function loop(ts){
   if(!dragging){
     ang += vel * dt;
     var decay = Math.exp(-dt / 800);
-    vel = vel * decay + 0.00004 * (1 - decay);     /* تدفق هادئ بنفس وتيرة حركة الفيديو */
+    vel = vel * decay + 0.00005 * (1 - decay);     /* تدفق هادئ بنفس وتيرة حركة الفيديو */
   }
   place();
   requestAnimationFrame(loop);
